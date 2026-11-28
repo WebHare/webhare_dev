@@ -98,6 +98,8 @@ log in `$TMPDIR/wh-devkit/<name>.watcher.log` on the host.
 - `wh devkit:container remove <name>` removes the container and its volumes: its database, build directory and
   `node_modules`. Add `--keep-volumes` to keep them for a container you'll create again with the same name. The worktree is never touched; remove it with `git worktree remove`
   when the user agrees.
+- To find and clean up all containers and worktrees that are no longer needed, see
+  [devkit-cleanup](../devkit-cleanup/SKILL.md).
 
 ## Troubleshooting
 
