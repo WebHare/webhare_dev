@@ -70,7 +70,7 @@ platform checkout.
 Check the list of skills available to you in this session (not the
 `wh_get_skill` list) for:
 
-- `devkit-containers`
+- `devkit-mcp`
 - `create-pr`
 
 - ✅ if both are available.
@@ -88,7 +88,7 @@ useful, eg.:
 ```text
 - ✅ WebHare devkit MCP server: 'webhare' (WebHare 6.2.1, server 'dev.example')
 - ✅ webhare_dev editable: /path/to/webhare_dev (branch main), served by the MCP server
-- ❌ WebHare platform skills: devkit-containers and create-pr not available (not a platform checkout)
+- ❌ WebHare platform skills: devkit-mcp and create-pr not available (not a platform checkout)
 ```
 
 Follow it with the suggested fixes for any ⚠️ or ❌ items.
