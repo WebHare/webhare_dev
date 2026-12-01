@@ -114,6 +114,10 @@ RECORD summary := CallJS([ camelcase := TRUE ], "./orders.ts#getOrderSummary", [
   `Date` in year 0, so test for it explicitly rather than with
   `=== null`.
 
+## Strings
+
+- `LENGTH(str)` counts bytes (UTF-8), not characters. Use `UCLength(str)` for the number of Unicode codepoints.
+
 ## Scripts
 
 `IsConsoleATerminal()` is false when a script's output is piped or captured,
