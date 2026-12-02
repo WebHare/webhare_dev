@@ -60,6 +60,7 @@ Migrate HareScript (.whscr or .whlib) logic to TypeScript with behavior parity a
 1. Rollout cleanup for scheduled tasks:
 - for other migrated scripts, update shell runners and test metadata too, including `testinfo.xml` ignore masks for preparation scripts that must not be discovered as tests.
 - if the migrated HareScript file is referenced by a `<task script="...">` in moduledefinition.xml, update the script path to the new .ts file
+- make sure the converted task script reports errors on stderr *and* exits non-zero on failure, and exits with code 0 without writing to stderr on success (see [timed task scripts](../tasks/SKILL.md#report-success-and-failure-from-a-timed-task-script))
 - after updating the reference, offer to delete the original HareScript file; if approved, remove it and verify no references remain
 
 # Conversion checklist

@@ -1,6 +1,6 @@
 ---
 name: tasks
-description: "Set up WebHare managed and timed tasks. Use for TypeScript task runners, scheduleTask and scheduleTimedTask, moduledefinition.yml task registration, or moduledefinition.xml timed-task declarations."
+description: "Set up WebHare managed and timed (scheduled) tasks. Use for TypeScript task runners, scheduleTask and scheduleTimedTask, moduledefinition.yml task registration, moduledefinition.xml timed-task declarations, or exit codes and stderr output of timed task scripts."
 ---
 
 # WebHare tasks
@@ -167,6 +167,58 @@ The HareScript equivalent is `ScheduleTimedTask("mymodule:dailycleanup",
 [ when := ... ])`, also called during open work. `when` is optional (run as
 soon as possible); HareScript also supports `allowmissing`, while the current
 TypeScript API does not.
+
+### Report success and failure from a timed task script
+
+The scheduler judges a timed task script by its exit code and its stderr
+output. Follow both rules:
+
+- **On failure**, write the error to stderr *and* exit with a non-zero exit
+  code.
+- **On success**, exit with code 0 *and* write nothing to stderr. This
+  includes `console.warn`, which also goes to stderr. Write progress and
+  informational notices to stdout (`console.log`), or treat the condition as
+  a failure if someone has to act on it.
+
+A script that writes to stderr but exits with code 0 is flagged with
+`WARNING: Process reported errors but did not set a non-zero exit code!
+Future versions may not recognize this as an error`. Don't rely on stderr
+output alone to signal failure.
+
+In a TypeScript script using `runCli` from `@webhare/cli` (see the
+[WebHare CLI skill](../webhare-cli/SKILL.md)), an uncaught exception already
+prints the error and exits with code 1. When the script catches errors to
+continue with the remaining work, record that something failed and return a
+non-zero exit code from `main`:
+
+```ts
+import { runCli } from "@webhare/cli";
+
+let failed = false;
+
+function reportError(message: string) {
+  console.error(message);
+  failed = true;
+}
+
+runCli({
+  async main() {
+    for (const item of await getItems()) {
+      try {
+        await processItem(item);
+        console.log(`${item.name}: processed`);
+      } catch (e) {
+        reportError(`${item.name}: ${(e as Error).message}`);
+      }
+    }
+    return failed ? 1 : 0;
+  }
+});
+```
+
+Route every error message through such a helper, including those in helper
+functions that report a problem and carry on instead of throwing, so no
+`console.error` can happen without a non-zero exit code.
 
 ### Activate a newly declared timed task
 
