@@ -1,6 +1,6 @@
 ---
 name: modernize-module
-description: "Scan a WebHare module for deprecated and legacy constructs and modernize the ones the user picks: deprecated APIs (run -> runCli, test.run -> runTests, any @deprecated platform API), deprecated YAML properties in moduledefinition.yml and siteprofiles (pageBuilder -> onRenderPage, workflow -> clone: onDraft, clientFactory -> onCreateClient, OpenAPI initHook -> onInitService), legacy wh:wrd/... WRD imports, rpc.json imports, .es files, XML siteprofiles, Witty templates, HareScript wh commands and shell scripts. Use when asked to modernize, upgrade, clean up or find deprecated code in a module."
+description: "Scan a WebHare module for deprecated and legacy constructs and modernize the ones the user picks: deprecated APIs (run -> runCli, test.run -> runTests, any @deprecated platform API), deprecated YAML properties in moduledefinition.yml and siteprofiles (pageBuilder -> onRenderPage, workflow -> clone: onDraft, clientFactory -> onCreateClient, OpenAPI initHook -> onInitService), legacy wh:wrd/... WRD imports, rpc.json imports, .es files, XML siteprofiles, Witty templates, HareScript wh commands, shell scripts and file-wide eslint-disables. Use when asked to modernize, upgrade, clean up or find deprecated code in a module."
 ---
 
 # Modernize a module
@@ -29,7 +29,7 @@ What the scan detects:
 | `deprecated-yaml` | Properties marked `deprecated: true` in the platform's YAML schemas (`moduledefinition.yml`, `*.siteprl.yml`) | The replacement named in the schema description, see below |
 | `legacy-wrd` | `from "wh:wrd/..."`, `new WRDSchema(` | [wrd skill](../wrd/SKILL.md), [migrating-legacy](../wrd/references/migrating-legacy.md) |
 | `rpc-json` | Imports of `*.rpc.json` | [rpc-json-to-service](../rpc-json-to-service/SKILL.md) |
-| `es-files` | `*.es` files | `wh devkit:es2ts <module>`, then fix the reported lint/type errors |
+| `es-files` | `*.es` files | `wh devkit:es2ts <module>`, then fix the reported lint/type errors. Files it marks with `/* eslint-disable */`: [eslint-cleanup](../eslint-cleanup/SKILL.md) |
 | `siteprofile-xml` | `*.siteprl.xml` files | `wh devkit:siteprl2yml <module>` (`--dry-run` first, `--mask` to limit), then [siteprofiles](../siteprofiles/SKILL.md) |
 | `witty` | `*.witty` files | [witty-to-litty](../witty-to-litty/SKILL.md) |
 | `harescript-cli` | `scripts/whcommands/*.whscr` | [harescript-cli-to-typescript](../harescript-cli-to-typescript/SKILL.md) |
@@ -68,6 +68,8 @@ Also mention these, which the scan doesn't count but may be worth doing:
 - HareScript libraries and screens that could move to TypeScript
   ([harescript-to-typescript](../harescript-to-typescript/SKILL.md)). Only suggest this for a specific, contained
   piece of code; never as a blanket conversion.
+- File-wide `/* eslint-disable */` comments (`git grep -n "eslint-disable \*/"`), eg. left behind by
+  `wh devkit:es2ts` ([eslint-cleanup](../eslint-cleanup/SKILL.md)).
 - `moduledefinition.xml` sections that `moduledefinition.yml` also supports (eg. tasks, WRD schemas, siteprofiles,
   webdesigns, backend services). Check the platform's `moduledefinition.schema.yml` before suggesting a move.
 
