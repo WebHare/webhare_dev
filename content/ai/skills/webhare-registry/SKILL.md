@@ -1,6 +1,6 @@
 ---
 name: webhare-registry
-description: Working with WebHare module registry keys in moduledefinition.xml and TypeScript, including readRegistryKey/writeRegistryKey, applying registry changes, and getRegistryKeyEventMasks for cache invalidation and update listeners.
+description: Working with WebHare module registry keys in moduledefinition.xml, TypeScript and on the command line, including readRegistryKey/writeRegistryKey, wh registry get/set (eg. storing a PEM private key), applying registry changes, and getRegistryKeyEventMasks for cache invalidation and update listeners.
 ---
 
 # WebHare registry keys
@@ -10,6 +10,16 @@ Registry keys are declared in a module's `moduledefinition.xml` under `<modulere
 In TypeScript, use `readRegistryKey` and `writeRegistryKey` from `@webhare/services`. When useful, constrain key strings with `RegistryKeyOfType<string>` from the module's generated types.
 
 After adding or changing registry declarations, run `wh apply registry` to apply the registry definition to the current WebHare installation, then rerun the code that reads or writes the key. If a registry operation fails because the declaration has not been applied, fix that installation state rather than adding catch/fallback logic that treats the unapplied key as an ordinary missing value. Add runtime recovery only when the failure is an expected part of the feature's behavior.
+
+## Setting keys from the command line
+
+`wh registry get <keyname>` shows a key, `wh registry set <keyname> <value>` changes it. `set` refuses keys that don't exist yet, unless you pass `--type`.
+
+A value that starts with a dash is parsed as an option (`Error: Unknown option`). PEM keys and certificates start with `-----BEGIN`, so put `--` before the value:
+
+```bash
+wh registry set mymodule:credentials.private_key -- "$(cat private-key.pem)"
+```
 
 ## Cache invalidation and update listeners
 
