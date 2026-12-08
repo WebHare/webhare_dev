@@ -1,6 +1,12 @@
 name: Shared module CI
 
 on:
+  # A called workflow gets none of the caller's secrets unless the caller passes them on. To give the tests their
+  # TESTSECRET_* repository or organization secrets (see GetTestSecret), the calling job needs 'secrets: inherit':
+  #   jobs:
+  #     ci:
+  #       uses: WebHare/webhare_dev/.github/workflows/shared-ci.yml@main
+  #       secrets: inherit
   workflow_call:
     inputs:
       webhare:
@@ -45,7 +51,19 @@ jobs:
         with:
           submodules: recursive
       - name: Run module tests
-        run: curl -s https://build.webhare.dev/ci/scripts/testmodule.sh | bash -s -- --podman -w "$WEBHARE_BRANCH"
+        env:
+          # The secrets the calling workflow passes with 'secrets: inherit' (none for pull requests from forks). The
+          # TESTSECRET_* ones are exported for testcontainer.sh, which passes them on to the tests (GetTestSecret)
+          INHERITED_SECRETS: ${{ toJSON(secrets) }}
+        run: |
+          if grep -q '"TESTSECRET_' <<< "$INHERITED_SECRETS"; then
+            while IFS= read -r name; do
+              export "$name=$(jq -r --arg name "$name" '.[$name]' <<< "$INHERITED_SECRETS")"
+              echo "Passing secret $name to the tests"
+            done < <(jq -r 'keys[] | select(startswith("TESTSECRET_"))' <<< "$INHERITED_SECRETS")
+          fi
+          unset INHERITED_SECRETS
+          curl -s https://build.webhare.dev/ci/scripts/testmodule.sh | bash -s -- --podman -w "$WEBHARE_BRANCH"
       - name: Determine artifact name
         id: artifact
         if: always()
