@@ -29,13 +29,12 @@
     <!-- Disable the legacy site settings -->
     <disablelegacysitesettings notemplateprofile="true" />
 
-    <!-- disable keywords field -->
-    <baseproperties keywords="false" />
+    <!-- disable keywords field, enable SEO settings -->
+    <baseproperties keywords="false" seotab="true" />
 
     <!-- Activate OpenGraph plugin, can be further initialized for specific files -->
     <opengraph xmlns="http://www.webhare.net/xmlns/socialite" type="website" image="img/logo.png" site_name="WebHare bv" />
     <robots xmlns="http://www.webhare.net/xmlns/consilio" />
-    <seotab xmlns="http://www.webhare.net/xmlns/socialite" features="robots canonicalurl" />
 
     <!-- Republish all files in folder for submenu update -->
     <republish indexonly="false" recursive="false" />
