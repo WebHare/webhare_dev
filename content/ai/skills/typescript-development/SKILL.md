@@ -15,6 +15,14 @@ General guidelines:
   `wh node --version` for the version that actually runs your code. The major version a WebHare release is built
   for is `node_major` in `etc/platform.conf` in the WebHare installation (`whtree/etc/platform.conf` in a source
   checkout).
+- A module can only import the `@webhare/...` packages and the npm packages it installs itself. WebHare's own
+  npm dependencies (in `whtree/node_modules`) may resolve on your machine, but importing them directly fails
+  `wh checkmodule`. `@webhare/deps` re-exports a few of them for modules: eg. `YAML` (the `yaml` package),
+  `ESBuild`, the `Kysely` and `SchemaOrg` types, and loaders for Sharp and Puppeteer:
+
+  ```typescript
+  import { YAML } from "@webhare/deps"; // not: import YAML from "yaml";
+  ```
 
 Deprecating a re-export:
 - A JSDoc `@deprecated` tag on a re-export (`export { oldName } from "./impl.ts";`) has no effect: editors don't
