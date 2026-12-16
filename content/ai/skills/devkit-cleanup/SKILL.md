@@ -22,11 +22,22 @@ gh pr list --state all --limit 200 --json number,headRefName,state \
   --jq '.[] | "\(.headRefName) #\(.number) \(.state)"'
 ```
 
-For every worktree, also check for uncommitted changes and commits that aren't on GitHub:
+For every worktree, also check for uncommitted changes, commits that aren't on GitHub and commits that aren't on any
+local branch:
 
 ```bash
-git -C <worktree> status --porcelain --ignore-submodules | wc -l
+git -C <worktree> status --porcelain --ignore-submodules=none
 git -C <worktree> log --oneline @{u}..      # fails if the branch has no upstream: then nothing is pushed
+git branch --contains $(git -C <worktree> rev-parse HEAD)   # empty for a detached HEAD with commits on no branch
+```
+
+Include submodules in the status check. A submodule that only shows up as modified (eg.
+` M whtree/modules/platform/js/certbot/vendor/acme`) usually just has a different commit checked out. That's not work
+you'd lose if that commit is on the submodule's remote and the submodule has no changes of its own:
+
+```bash
+git -C <worktree>/<submodule> branch -r --contains HEAD   # must list a remote branch
+git -C <worktree>/<submodule> status --porcelain          # must be empty
 ```
 
 Don't use `git cherry` or `git branch --merged` to decide whether a branch is merged: PRs are often squashed or
@@ -40,6 +51,15 @@ rebased, so merged commits still look unmerged. Go by the PR state.
 | Container | Its checkout no longer exists, or its branch's PRs are all merged or closed | **Remove** (ask first) |
 | Worktree | PR merged or closed, no uncommitted changes, nothing unpushed | **Remove** (ask first) |
 | Anything else | Open PR, uncommitted changes, unpushed commits, no PR yet | **Keep** |
+
+The user may instead ask to remove every worktree that holds nothing that isn't already on its branch, eg. "remove all
+worktrees that don't have anything that isn't in their branch". Removing a worktree doesn't delete its branch, so then
+also remove worktrees with an open PR, no PR or unpushed commits, as long as:
+- the worktree is on a branch (not a detached HEAD), or its HEAD is on another local branch (`git branch --contains`);
+- it has no uncommitted changes, including in submodules (see above).
+
+Keep a detached HEAD with commits that aren't on any branch, and any worktree with uncommitted changes: removing those
+loses work. The user's request is the confirmation, so you don't need to ask again per worktree.
 
 A running container may be **in use** when:
 - its checkout is a worktree in another Claude Code session's scratchpad directory (eg. `/private/tmp/claude-*/.../scratchpad/...` on macOS),
@@ -74,8 +94,14 @@ Then, per confirmed item, remove the container first, then the worktree:
 
 ```bash
 wh devkit:container remove <name>
-git worktree remove <worktree>       # never --force; if it refuses, report why and leave it
+git worktree remove <worktree>
 ```
+
+Don't use `--force` to get past uncommitted changes: if `git worktree remove` refuses because of them, report that and
+leave the worktree. The one exception is a worktree with submodules (the platform has them), which git always refuses
+with "working trees containing submodules cannot be moved or removed". Use `git worktree remove --force` for such a
+worktree only right after checking that `git -C <worktree> status --porcelain --ignore-submodules=none` is empty, or
+only lists submodules whose commit is on their remote (see step 1).
 
 After that:
 - `git worktree prune` cleans up the administration of worktrees whose directory was deleted by hand.
