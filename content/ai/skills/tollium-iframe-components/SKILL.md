@@ -292,7 +292,14 @@ For a "double-click/Enter opens" action, let the guest `host.post("open", null)`
   position relative to the iframe. With the `event` argument it honors ctrl+shift+right-click to show the browser menu
   instead. When you decide yourself which menu to show, call `requestedBrowserContextMenu(event)` first and stop if it
   returns `true`; it also prevents the browser menu otherwise.
-- Call `closeAllTolliumMenus()` on clicks inside the iframe, as Tollium doesn't see those clicks.
+- While a Tollium menu is open, the iframe keeps the focus and the keyboard controls the menu: the API cancels key
+  events before your own handlers see them and forwards them to the menu, and a click inside the iframe closes the
+  menu. Your page sees no `blur`, so a selection tied to focus stays and actions depending on it stay enabled.
+  `closeAllTolliumMenus()` is only needed to close menus for another reason. This was added in WebHare 6.2.1; to check
+  that a WebHare has it, look for `captureKeys` in
+  `$(wh getmoduledir platform)/../../jssdk/tollium-iframe-api/src/host-protocol.ts`. Without it, opening a menu moves
+  the focus out of the iframe (your page gets a `blur`) and you need to call `closeAllTolliumMenus()` on clicks inside
+  the iframe, as Tollium doesn't see those clicks.
 - The menu must be known to the client: see `GetChildComponents` above.
 
 ### Images and dialogs
@@ -309,6 +316,8 @@ interactive elements focusable (`tabIndex = 0`). Key events that bubble up to th
 Tollium, so screen shortcuts keep working. To handle a key yourself without Tollium also acting on it, listen on
 `window` in the capture phase and call `event.preventDefault()` and `event.stopPropagation()` (as `mermaid` does for
 Enter).
+While a Tollium menu is open, key events go to the menu instead, even those your capture-phase listeners would handle
+(see [context menus](#context-menus)).
 
 ## Testing
 
