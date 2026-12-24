@@ -1,6 +1,6 @@
 ---
 name: whdb
-description: "Use WebHare's database from TypeScript with @webhare/whdb: transactions (work) with runInWork, beginWork/commitWork, await using, rollback and dry runs, runInSeparateWork, mutexes and autoRetry on serialization conflicts, onFinishWork/broadcastOnCommit, declaring a module's own PostgreSQL tables with <databaseschema> in moduledefinition.xml, the generated wh:db/<module> Kysely types, querying with db() and raw query(), nextVal and blobs. Use for any database transaction or own-table work, and when converting HareScript GetPrimary()->BeginWork()/CommitWork() code."
+description: "Use WebHare's database from TypeScript with @webhare/whdb: transactions (work) with runInWork, beginWork/commitWork, await using, rollback and dry runs, runInSeparateWork, mutexes and autoRetry on serialization conflicts, onFinishWork/broadcastOnCommit, declaring a module's own PostgreSQL tables with <databaseschema> in moduledefinition.xml, the generated wh:db/<module> Kysely types, querying with db() and raw query(), nextVal and blobs. Also covers querying the database from the command line with wh psql (PostgreSQL syntax) and wh sql (HareScript syntax, not SQL). Use for any database transaction or own-table work, before looking something up with wh psql or wh sql, and when converting HareScript GetPrimary()->BeginWork()/CommitWork() code."
 ---
 
 # WebHare database (`@webhare/whdb`)
@@ -145,6 +145,33 @@ const failed = await db<MymoduleDB>()
   (or `nextVals(column, count)`) when you need the id before inserting, eg. to refer to it from other rows.
 - Use `sql` (re-exported from Kysely) for expressions Kysely can't build, and `query(sqltext, params)` for raw SQL.
 - Blob columns take and return a `WebHareBlob` (from `@webhare/services`).
+
+## Query from the command line
+
+Use `wh psql` to look something up in the database. It opens the regular PostgreSQL client, so it takes standard
+PostgreSQL syntax:
+
+```bash
+echo "SELECT id, name FROM system.sites WHERE name LIKE 'My%'" | wh psql
+```
+
+Pass lookups on stdin as above: transactions are then read-only by default. `wh psql -c "<query>"` also works, but
+makes them writable.
+
+`wh sql` is not an SQL client: it compiles its argument as HareScript. A query that looks like valid SQL can
+silently return the wrong result:
+
+| | `wh psql` | `wh sql` |
+| --- | --- | --- |
+| `LIKE` wildcards | `%` and `_` | `*` and `?` |
+| Names starting with "My" | `name LIKE 'My%'` | `name LIKE 'My*'` |
+| Ignoring case | `name ILIKE 'my%'` | `ToUppercase(name) LIKE 'MY*'` |
+| Joins | `JOIN ... ON ...` | `FROM a, b WHERE a.id = b.id` |
+
+`wh sql "SELECT id, name FROM system.sites WHERE name LIKE 'My%'"` doesn't fail but prints `EMPTY`, even when there
+are matching sites. Before concluding from an `EMPTY` that something doesn't exist, check that the query uses
+HareScript syntax. Only use `wh sql` when you need HareScript, eg. to call a HareScript function:
+`wh sql "? ToUppercase('abc')"`.
 
 ## HareScript equivalents
 
