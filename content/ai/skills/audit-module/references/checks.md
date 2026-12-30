@@ -5,7 +5,7 @@ point.
 
 ## Access
 
-- **Service without a check**: a `<webservice>` without `<accesscheck>`, or an `rpcServices` entry without `filter`. This is
+- **Service without a check**: a `<webservice>` without `<accesscheck>` or with an empty one, or an `rpcServices` entry without `filter`. This is
   right for public data only. Read every function it offers.
 - **Records of other people (IDOR)**: a function that takes an ID, GUID, hash or e-mail address and returns or changes that
   record. Check that it verifies that the record belongs to the current user. An e-mail address or GUID isn't proof of

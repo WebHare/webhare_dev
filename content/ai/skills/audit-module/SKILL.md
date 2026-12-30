@@ -28,7 +28,7 @@ List what can be reached from outside before reading any implementation. Look fo
 
 | Entry point | Where to look | Who can reach it |
 | --- | --- | --- |
-| JSON-RPC and other webservices | `<webservice>` in `moduledefinition.xml` | **Everyone**, unless it has an `<accesscheck>` or `requirewhaccount`. With a `prefix` such as `RPC_`, all public functions with that prefix are available |
+| JSON-RPC and other webservices | `<webservice>` in `moduledefinition.xml` | **Everyone**, unless it has `requirewhaccount` or an `<accesscheck>` with a check in it. An empty `<accesscheck />` doesn't protect a webservice. With a `prefix` such as `RPC_`, all public functions with that prefix are available |
 | Typed RPC services | `rpcServices` in `moduledefinition.yml` | Everyone, unless `filter` or the function itself checks access |
 | OpenAPI services | `openApiServices` and the security handlers in the specification | See each operation; look for operations without security |
 | MCP tools | `mcpTools`, `mcpServers` in `moduledefinition.yml` | Users of the server's schema. They run with the identity of that user |
