@@ -1,6 +1,6 @@
 ---
 name: devkit-containers
-description: "Use when building, running or testing WebHare platform changes from a git worktree in an isolated Linux (dev)container with wh devkit:container (create, exec, console, start, stop, remove, list), eg. to run wh make install, wh console or wh runtest for a feature branch without touching the host's own WebHare, or when file changes don't seem to reach a devkit container."
+description: "Use when building, running or testing WebHare platform changes from a git worktree in an isolated Linux (dev)container with wh devkit:container (create, exec, console, start, stop, recreate, remove, list), eg. to run wh make install, wh console or wh runtest for a feature branch without touching the host's own WebHare, or when file changes don't seem to reach a devkit container."
 ---
 
 # Testing a worktree in a devkit container
@@ -28,8 +28,11 @@ podman on the host, and its subcommands run commands inside the container for yo
 
 ```bash
 git worktree add .claude/worktrees/<topic> feature/<topic>   # if the worktree doesn't exist yet
-wh devkit:container create <name> .claude/worktrees/<topic>
+wh devkit:container create [--ci] <name> .claude/worktrees/<topic>
 ```
+
+Always add `--ci`, unless you are certain you won't be running any tests from the `webhare_testsuite` module (like
+when working on modules). It can't be added later with `recreate`.
 
 `create` initializes the worktree's submodules on the host, creates the container and starts it together with a file
 watcher on the host. Never use the checkout the host's WebHare runs from: the build writes Linux binaries into it.
@@ -39,8 +42,16 @@ watcher on the host. Never use the checkout the host's WebHare runs from: the bu
 To test a module against the worktree's WebHare, add `--module <module>` (repeatable). Pass a path to the module, or
 the name of a module installed in the host's WebHare to mount the directory it's installed from. Modules are mounted in
 `/opt/whmodules/<module>`, and the watcher forwards changes in them like changes in the worktree. Check that WebHare
-finds a module with `wh devkit:container exec --no-tty <name> wh getmoduledir <module>`. Like `--writable-git`, modules
-can only be chosen at `create` time.
+finds a module with `wh devkit:container exec --no-tty <name> wh getmoduledir <module>`. Modules can be chosen at
+`create` time, or added later with `recreate --module`.
+
+### CI mode
+Pass `--ci` to `create` to set `WEBHARE_CI=1` in the container, so WebHare behaves as it does on a CI runner.
+
+**Always pass `--ci` when the work involves anything frontend in the platform**: browser or JS tests (`/.system/jstests/`,
+`@webhare/test-frontend`), published pages, forms, asset packs, or changes to pages or UI that you will check in a
+browser. Also pass it to reproduce a CI-only failure. Leave it out only for command line work. If
+you're unsure, pass it; it's cheaper than finding out later that a test only fails (or passes) without it.
 
 ### Git inside the container
 A worktree's `.git` is a file pointing into the main repository's `.git` directory. `create` mounts that directory
@@ -63,6 +74,8 @@ the command's process on the host ends:
 ```bash
 wh devkit:container exec --no-tty <name> bash -c 'wh make install > /opt/whdata/make.log 2>&1; echo "make exit=$?" >> /opt/whdata/make.log'
 wh devkit:container exec --no-tty <name> tail -5 /opt/whdata/make.log
+# make sure NPM packages are installed
+wh devkit:container exec --no-tty <name> wh fixmodules
 ```
 
 The first build compiles everything and takes 10 minutes or more; later builds are incremental.
@@ -85,6 +98,9 @@ wh devkit:container exec --no-tty <name> bash -c 'wh catlog servicemanager | tai
   local install (services restart, siteprofiles recompile).
 - A worktree whose branch predates `wh event invalidate-file` won't pick up changes made on the host. Rebase it onto a
   newer main, or restart the affected services yourself.
+- A test that fails with `Cannot find module '<package>'` needs the npm packages of the modules in the container (eg.
+  `openid-client` for `webhare_testsuite`). Run `wh devkit:container exec --no-tty <name> wh fixmodules` to install
+  the missing ones, then run the test again.
 - C++ changes, changed dependencies and other build changes need `wh make install` again. Stop WebHare first
   (`wh devkit:container exec --no-tty <name> wh service shutdown` or stop and start the container).
 
@@ -101,6 +117,14 @@ log in `$TMPDIR/wh-devkit/<name>.watcher.log` on the host.
 - To find and clean up all containers and worktrees that are no longer needed, see
   [devkit-cleanup](../devkit-cleanup/SKILL.md).
 
+## 6. Modifying the container
+- To change the settings of an existing container, use `wh devkit:container recreate <name>` with the desired options.
+  This stops the running WebHare, replaces the container with one created from the updated image, and keeps its
+  volume (build directory and database) and the worktree. Any changes made inside the container outside its volume
+  will be lost.
+  Use `--module <module>` to add modules (they can't be removed again) and `--image <image>` to specify
+  a custom image.
+
 ## Troubleshooting
 
 - **`configure: error: newly created file is older than distributed files`**, or make rebuilding everything: the podman
@@ -110,3 +134,7 @@ log in `$TMPDIR/wh-devkit/<name>.watcher.log` on the host.
   run it yourself: it restarts the machine and stops every container in it.
 - **`Library modified during compilation process`** during `wh make install`: something compiled HareScript while the
   build was precompiling. Don't run other `wh` commands in the container during a build, then build again.
+- **The build needs a newer Node, Emscripten or other prerequisite than the container has**: the devcontainer image is
+  outdated. Ask the user to rebuild it with `addons/docker-build/build-devcontainer.sh`, then run
+  `wh devkit:container recreate <name>`. That replaces the container with one created from the rebuilt image, with the
+  same settings, and keeps its volume (build directory and database) and the worktree. It stops a running WebHare.
