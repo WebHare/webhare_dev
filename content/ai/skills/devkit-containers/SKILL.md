@@ -31,7 +31,8 @@ git worktree add .claude/worktrees/<topic> feature/<topic>   # if the worktree d
 wh devkit:container create [--ci] <name> .claude/worktrees/<topic>
 ```
 
-Decide on `--ci` now (see [CI mode](#ci-mode)): it's easiest to choose when you create the container.
+Always add `--ci`, unless you are certain you won't be running any tests from the `webhare_testsuite` module (like
+when working on modules). It can't be added later with `recreate`.
 
 `create` initializes the worktree's submodules on the host, creates the container and starts it together with a file
 watcher on the host. Never use the checkout the host's WebHare runs from: the build writes Linux binaries into it.
@@ -41,24 +42,16 @@ watcher on the host. Never use the checkout the host's WebHare runs from: the bu
 To test a module against the worktree's WebHare, add `--module <module>` (repeatable). Pass a path to the module, or
 the name of a module installed in the host's WebHare to mount the directory it's installed from. Modules are mounted in
 `/opt/whmodules/<module>`, and the watcher forwards changes in them like changes in the worktree. Check that WebHare
-finds a module with `wh devkit:container exec --no-tty <name> wh getmoduledir <module>`. Like `--writable-git`, modules
-can only be chosen at `create` time.
+finds a module with `wh devkit:container exec --no-tty <name> wh getmoduledir <module>`. Modules can be chosen at
+`create` time, or added later with `recreate --module`.
 
 ### CI mode
 Pass `--ci` to `create` to set `WEBHARE_CI=1` in the container, so WebHare behaves as it does on a CI runner.
 
-**Always pass `--ci` when the work involves anything frontend**: browser or JS tests (`/.system/jstests/`,
+**Always pass `--ci` when the work involves anything frontend in the platform**: browser or JS tests (`/.system/jstests/`,
 `@webhare/test-frontend`), published pages, forms, asset packs, or changes to pages or UI that you will check in a
-browser. Also pass it to reproduce a CI-only failure. Leave it out only for purely backend or command line work. If
+browser. Also pass it to reproduce a CI-only failure. Leave it out only for command line work. If
 you're unsure, pass it; it's cheaper than finding out later that a test only fails (or passes) without it.
-
-To switch it on for a container that already exists, run `wh devkit:container recreate --ci <name>` instead of removing
-the container: `recreate` keeps the volume (build directory and database) and the worktree, but stops a running WebHare
-and loses anything installed inside the container outside its volume. Later `recreate` calls keep the setting without
-repeating `--ci`. There is no way to switch it off again with `recreate`: `remove --keep-volumes` the container and
-`create` it again without `--ci`.
-
-`--ci` was added in WebHare 6.2. Check that `wh devkit:container create --help` lists it before using it.
 
 ### Git inside the container
 A worktree's `.git` is a file pointing into the main repository's `.git` directory. `create` mounts that directory
@@ -81,6 +74,8 @@ the command's process on the host ends:
 ```bash
 wh devkit:container exec --no-tty <name> bash -c 'wh make install > /opt/whdata/make.log 2>&1; echo "make exit=$?" >> /opt/whdata/make.log'
 wh devkit:container exec --no-tty <name> tail -5 /opt/whdata/make.log
+# make sure NPM packages are installed
+wh devkit:container exec --no-tty <name> wh fixmodules
 ```
 
 The first build compiles everything and takes 10 minutes or more; later builds are incremental.
@@ -121,6 +116,14 @@ log in `$TMPDIR/wh-devkit/<name>.watcher.log` on the host.
   when the user agrees.
 - To find and clean up all containers and worktrees that are no longer needed, see
   [devkit-cleanup](../devkit-cleanup/SKILL.md).
+
+## 6. Modifying the container
+- To change the settings of an existing container, use `wh devkit:container recreate <name>` with the desired options.
+  This stops the running WebHare, replaces the container with one created from the updated image, and keeps its
+  volume (build directory and database) and the worktree. Any changes made inside the container outside its volume
+  will be lost.
+  Use `--module <module>` to add modules (they can't be removed again) and `--image <image>` to specify
+  a custom image.
 
 ## Troubleshooting
 
