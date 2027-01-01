@@ -43,13 +43,33 @@ git -C <worktree>/<submodule> status --porcelain          # must be empty
 Don't use `git cherry` or `git branch --merged` to decide whether a branch is merged: PRs are often squashed or
 rebased, so merged commits still look unmerged. Go by the PR state.
 
+A merged PR's remote branch is usually deleted, so its worktree has no upstream to compare with, and a detached HEAD has
+no PR under its own name. For those, list the commits that aren't on main or a release branch, and then which of their
+titles aren't there either:
+
+```bash
+git log --no-merges --format='%h %s' <commit> --not origin/main --remotes='origin/release/*'
+
+git log --since='6 months ago' --format=%s origin/main --remotes='origin/release/*' > <tempfile>
+git log --no-merges --format=%s <commit> --not origin/main --remotes='origin/release/*' | grep -vxFf <tempfile>
+```
+
+`<commit>` is the branch or the worktree's HEAD. No output from the last command means that every commit was merged, or
+has a merged commit with the same title. A title match doesn't prove that the contents are the same, so say so when you
+propose to remove a detached HEAD whose commits are on no branch. Any title it does print is work that wasn't merged
+under that title: look into it before you propose removal.
+
+Pass the refs to exclude on the command line, exactly like this. `--not` doesn't apply to refs read with `--stdin`, and
+`--remotes=origin/main` without a wildcard matches nothing (git reads it as `origin/main/*`). Both mistakes give no
+error, but list commits that are on main as unmerged.
+
 ## 2. Classify
 
 | What | Condition | Action |
 |------|-----------|--------|
 | Running container | Not in use (see below) | **Stop** |
 | Container | Its checkout no longer exists, or its branch's PRs are all merged or closed | **Remove** (ask first) |
-| Worktree | PR merged or closed, no uncommitted changes, nothing unpushed | **Remove** (ask first) |
+| Worktree | PR merged or closed, no uncommitted changes, nothing unpushed or unmerged (see step 1) | **Remove** (ask first) |
 | Anything else | Open PR, uncommitted changes, unpushed commits, no PR yet | **Keep** |
 
 The user may instead ask to remove every worktree that holds nothing that isn't already on its branch, eg. "remove all
