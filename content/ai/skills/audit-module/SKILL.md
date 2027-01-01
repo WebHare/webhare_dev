@@ -136,3 +136,33 @@ Load the skill for the code you change, eg. [harescript-development](../harescri
 
 Remove test accounts and test data afterwards. Watch for side effects when testing on a development server: saving a
 profile or registration may update an external system, and scripts that convert stored data can't be undone.
+
+## 7. Improve this skill
+
+An audit is also a test of these instructions. When it's done, compare what you found with what this skill and
+[references/checks.md](references/checks.md) told you to look for, and propose an update to the user if:
+
+- a finding came from an entry point that isn't in the table of step 2, or the table says something about who can reach
+  it that turned out to be wrong;
+- you found a kind of mistake that the checks don't describe, and that you'd expect in other modules too. One bug isn't
+  a pattern: ask whether the next auditor would find it faster with a sentence here;
+- a search command missed what it was meant to find, or a check sent you after something the platform prevents already.
+
+Propose it with the report and change the skill only when the user agrees: the audit itself stays read-only. Then load
+[maintaining-skills](../maintaining-skills/SKILL.md) and follow it. For this skill in particular:
+
+1. **Describe the pattern, not the finding.** This skill is public and the problem usually isn't fixed yet. Leave out
+   the module, file, function and customer, and anything else that points to where it was found. That goes for the commit
+   message too: it explains why the skill changed, in the same general terms.
+1. Write what to look for, why it's a problem and the building block that solves it, in the style of the existing
+   checks: a bold name and a few sentences. Say who can use the problem if that isn't obvious.
+1. Put it where an auditor will meet it: a new way in goes in the table of step 2, a question that applies to every
+   function in the list of step 3, and everything else in the matching section of the checks. Add a section only if none
+   fits, and merge with an existing check that is close instead of adding a second one.
+1. Add a search command if a search can find candidates, and run it on the audited module to see that it finds the
+   finding without hundreds of other lines. Say so in the check if only reading the code finds it.
+1. State platform behaviour only if you verified it in the platform's source or by testing, and mention the WebHare
+   version if it depends on it. Remove or correct a statement that the audit proved wrong or that a fix in the platform
+   made obsolete.
+1. Keep `SKILL.md` a procedure. Details and long lists belong in the checks.
+
