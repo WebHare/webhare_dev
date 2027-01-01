@@ -21,6 +21,9 @@ This is a review of a complete module. To review only the changes on a branch, u
    every module, so an interrupted audit can continue.
 1. Record the commit (`git log -1 --format=%h`) and branch that you audited. Check whether that's the branch that is
    deployed: a checkout may be on a feature branch.
+1. If the checkout isn't on the main branch, note where it branched off (`git merge-base HEAD origin/main`). Before you
+   report, look at what changed on main since then in the files of your findings
+   (`git log <base>..origin/main -- <paths>`): a problem may have been fixed already.
 
 ## 2. Map the entry points
 
@@ -28,17 +31,23 @@ List what can be reached from outside before reading any implementation. Look fo
 
 | Entry point | Where to look | Who can reach it |
 | --- | --- | --- |
-| JSON-RPC and other webservices | `<webservice>` in `moduledefinition.xml` | **Everyone**, unless it has `requirewhaccount` or an `<accesscheck>` with a check in it. An empty `<accesscheck />` doesn't protect a webservice. With a `prefix` such as `RPC_`, all public functions with that prefix are available |
-| Typed RPC services | `rpcServices` in `moduledefinition.yml` | Everyone, unless `filter` or the function itself checks access |
-| OpenAPI services | `openApiServices` and the security handlers in the specification | See each operation; look for operations without security |
-| MCP tools | `mcpTools`, `mcpServers` in `moduledefinition.yml` | Users of the server's schema. They run with the identity of that user |
-| Form functions | `RPC_*` members of form objects (`EXTEND FormBase`) | Everyone who can open the form. `RPC_*` functions can be called directly, in any order and with any value |
+| JSON-RPC and other webservices | `<webservice>` in `moduledefinition.xml` | **Everyone**, unless it has `requirewhaccount` or an `<accesscheck>` with a check in it. An empty `<accesscheck />` doesn't protect a webservice. With a `prefix` such as `RPC_`, all public functions with that prefix are available. `requirewhaccount` only establishes *who* calls: every account gets in, also with an access token that was issued for something else |
+| Typed RPC services | `rpcServices` in `moduledefinition.yml` | Everyone, unless `filter` or the function itself checks access. Read what the filter really requires: one that only tests for a development server lets everyone in there |
+| OpenAPI services | `openApiServices` and `x-webhare-authorization` in the specification (for the service, a path or an operation) | What the authorization function allows. That function is what's enforced, not the `security` key of the specification. One that only calls `verifyWRDAPIUser` accepts every API token of the schema, whatever its scopes |
+| MCP tools | `mcpTools`, `mcpServers` in `moduledefinition.yml` | Every active account of the server's schema. Tools run with the identity of that user and each tool has to check that user's rights itself |
+| Form functions | `RPC_*` members of form objects (`EXTEND FormBase`) and of form fields | Everyone who can open the form, or who has a form target from it: targets don't expire. `RPC_*` functions can be called directly, in any order and with any value, also on fields that are hidden or disabled |
 | Widget and page functions | `WCS_*` functions, page `onRenderContent` and `GetPageBody` | Visitors of the page |
 | Scripts in the web root | `*.shtml` in `web/`, `webdesigns/` and in web rules | Everyone, unless a web rule restricts it. Look in particular for debug and test pages |
+| Websockets | `*.whsock` in the same places | Everyone, from any website: the browser doesn't stop another site from connecting. The script has to check the login and the `Origin` header itself, and must not take the user's identity from a message |
+| Routers | `<webrule>` with `router`, `handlebyscript`, `redirecttoscript` or `redirecttodir` in `moduledefinition.xml`, `webRules` in siteprofiles | Everyone, on every site for a path with `allroots:`. `root:` limits it to the backend site and `maxservertype` to eg. development servers. Read the handler for every sub path it accepts |
 | Backend applications | `<application>` in `moduledefinition.xml` | An empty `<accesscheck />` allows every user with a login. With `allowuntrustedparams="true"` the parameters come from a URL that someone else may have made |
 | Other protocols and callbacks | webhooks, payment callbacks, login customizers, LDAP and mail hooks | Often everyone |
 
 Also list what a module *doesn't* reach: a finding in code without a caller is worth a line, not an alarm.
+
+Find out how a login reaches these entry points before you read the functions, as the answer applies to all of them:
+which credentials are accepted (login cookie, password, app password, access token in a header or in the URL), and what
+is checked about them besides the user they belong to. See 'What a credential was issued for' in the checks.
 
 ## 3. Trace the input
 
@@ -53,6 +62,8 @@ function.
 Ask these questions for every function that can be reached:
 
 1. Who may call this, and where is that checked? A check on the page doesn't protect the function it calls.
+1. If the caller shows a token, app password, link or session id: what was it issued for, and is *that* checked? Who else
+   can have it, and until when does it work?
 1. Which values does the caller choose, and what happens if they choose another one?
 1. What does the answer tell about other people, including the difference between two error messages?
 1. What does a call cost (e-mail, SMS, payments, a slow query), and what limits the number of calls?
@@ -70,14 +81,19 @@ Do this before a finding goes in the report:
 - Check that the platform doesn't prevent it already. Read the source of the function instead of assuming what it does.
   For example, Witty and Litty encode values by default, and form RPCs carry an encrypted target.
 - Check that a "missing" check isn't done elsewhere: in a web rule, a parent object, `NEW()` or the login configuration.
+- Check that it isn't fixed or being fixed already: on the main branch (see step 1) and in open merge or pull requests
+  that change the same files. Mention those with the finding, and say what they leave open.
 - Say what you couldn't determine from the code, eg. whether a registry key is set in production.
+- Keep track of how sure you are. If you split a large audit over several agents, or read a path only once, read the
+  complete path of every finding of medium or high severity a second time yourself, and mark the others as read once
+  and to be reproduced before they're fixed.
 
 **Never copy a secret into the report**, a commit message, an issue or the chat. Give the file and line.
 
 ## 5. Report
 
 Per finding: an ID (`<module abbreviation>-<number>`), severity, one line summary, location, scenario and a suggested
-fix. Mention how it was verified (by reading the code, or tested on a development server).
+fix. Mention how it was verified (read once, read twice, or tested on a development server).
 
 | Severity | Use for |
 | --- | --- |
@@ -88,7 +104,8 @@ fix. Mention how it was verified (by reading the code, or tested on a developmen
 
 End the report with:
 
-- The findings of high severity together, and the patterns that occur in several modules.
+- The findings of high severity together, and the patterns that occur in several modules. A pattern is worth more
+  than its findings: it tells where to look next and which shared code to fix.
 - What you checked and found to be fine. This prevents double work in the next audit.
 - What you didn't review.
 

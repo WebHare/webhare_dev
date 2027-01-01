@@ -14,6 +14,14 @@ point.
   it's checked.
 - **Options from the browser**: a record from the client that is passed on to an API. The client can add options, such as
   a date, a location or a debug flag. Accept separate values, or let the page pass its options as an encrypted token.
+  A query record that is passed on to `RunQuery` lets the caller choose the output columns and filters, and so read
+  every attribute of the type, including password hashes and keys.
+- **Names from the browser**: the name of a catalog, WRD schema, site, resource path, library or login provider that the
+  function opens. The caller can pass another one than the page does. Take the name from the server's configuration or
+  from an encrypted token, and check whether another function of the module already requires such a token for the same
+  data: the one that doesn't makes it pointless.
+- **Fields that aren't shown**: `RPC_*` functions of a form field can be called when the field is hidden or disabled.
+  Hiding a field isn't an access check.
 - **Page protected, function not**: an export, search or image function that takes the URL or ID of a page returns that
   page's data without applying the web rules of that page. Pass a token that the page created.
 - **Roles derived from a name**: a check such as `login LIKE "m*"` also matches other accounts. Check the complete format,
@@ -22,12 +30,76 @@ point.
   creating it and when using it.
 - **Development shortcuts**: tests on a URL parameter, a debug tag or an IP address that also work in production. Test
   `GetDTAPStage()`, or `dtapStage` from `@webhare/env`, or remove them.
+- **Only for development, but for everyone there**: a service that reads logs, republishes files or opens files in an
+  editor and only tests the DTAP stage. Development servers can often be reached by others, and a page the developer
+  visits can call a service on their own machine. Require a login or a signed token that expires too. Also look for test
+  pages and test providers (eg. for payments) that have no stage check at all.
+- **Anyone can write**: functions without a login that write to a log or create sessions, files or database rows need a
+  limit on size and number.
 
 ```bash
-git grep -nE '<webservice|rpcServices|<accesscheck */>|allowuntrustedparams' -- '*moduledefinition*'
+git grep -nE '<webservice|rpcServices|openApiServices|mcpTools|<accesscheck */>|allowuntrustedparams' -- '*moduledefinition*'
+git grep -nE '<webrule|router=|handlebyscript|redirecttoscript|redirecttodir' -- '*moduledefinition.xml'
+git grep -nE 'x-webhare-authorization|^ *security:' -- '*.yml' '*.yaml'
+git ls-files '*.shtml' '*.whsock'
 git grep -nE 'FUNCTION (RPC|WCS)_|MACRO (RPC|WCS)_'
 git grep -niE 'GetWebVariable\("(debug|test|intranet|preview|login|password)'
 ```
+
+## What a credential was issued for
+
+A function that finds a valid login often stops there. Ask what the credential was issued for.
+
+- **Access tokens have scopes**, and a token for one purpose (eg. exporting data) belongs to a user who may have far more
+  rights. A webservice with `requirewhaccount` gives its functions the user, not the scopes. A function that checks
+  `HasRight` only then does everything that user may do, for every token of that user. Check that functions that change
+  or install something, or hand out another credential, also require a scope that fits.
+- **`verifyWRDAPIUser`** (`@webhare/openapi-service`) verifies that the token is an API token of the site's WRD schema and
+  returns its `scopes`. It doesn't require any. The authorization function of the API has to compare them, and to check
+  the user's rights.
+- **Tokens can be bound to a resource**, such as an MCP server. Check that an API refuses tokens for another resource,
+  and that a verifier that is given no resource refuses tokens that have one.
+- **App passwords have a purpose.** Check that the code that accepts one passes its own purpose, and that it doesn't
+  accept an access token or the account password as an alternative: that skips the purpose, or the second factor.
+- **One credential in exchange for another**: a function that returns a password, token, login link or reset link for
+  the current user. The new one may live longer, do more, or skip the second factor. Require the right that using it
+  needs, and don't store it in a form that can be read back.
+- **Tokens that create tokens**: check that the new token can't have more scopes, a later expiry or another owner than
+  the one used to create it.
+- **Consent**: if the module is an OAuth client or uses the platform as a provider, check for which requests the user is
+  asked for permission. A token without scopes still opens every API that doesn't ask for one.
+
+```bash
+git grep -nE 'verifyWRDAPIUser|verifyAccessToken|VerifyAPIAccessToken|TryOAuthLogin|TryAppPasswordLogin|TryAppLogin'
+git grep -niE 'scopes?\b.*(includes|IN )|requireScopes'
+git grep -nE 'CreateAppPassword|createFirstPartyToken|GenerateOAuthAccessToken|CreatePasswordResetLink'
+```
+
+## Ids and tokens as the only credential
+
+A random or encrypted value can't be guessed, but that only says who *can't* use it. For every session id, link id,
+`state`, upload or download token and encrypted link that gives access by itself, check:
+
+- **Who gets to see it?** Whoever started the flow, the other party (an identity or payment provider), an external
+  host it's passed to, and everything that stores URLs: access logs, the browser history, referrers.
+- **Is it bound** to the browser (a cookie that is compared) or to the user that it was made for? If not, whoever starts
+  a login or payment and lets someone else complete it can use the result. Check this for every flow that leaves the
+  site and returns.
+- **Can it be used twice**, and until when? Look for sessions that are never closed and for tokens without a date.
+  Check the expiry test itself: compare the time in the token plus the period with the current time, as the reverse
+  never expires.
+- **Does it still work on another site or host** of the same server than the one it was made for?
+
+## Requests from another site
+
+- The browser sends cookies and cached Basic credentials along with requests that another site starts. Functions that
+  rely on them and change something need a check of the `Origin` header or a token from the page.
+- `GET` requests that change something: logout links, a `method` or `action` URL variable that overrides the HTTP
+  method, debug settings. An image tag on another site is enough to call them.
+- JSON-RPC webservices accept a `text/plain` body, which a form or script on another site can send without the browser
+  asking the server first. Don't count on the content type to keep other sites out.
+- Websockets are never checked by the browser: see the entry points.
+- A comparison of origins has to include the scheme and port, not just the host name.
 
 ## Script in pages (XSS)
 
@@ -87,7 +159,10 @@ These commands print the values they find. Don't copy them.
 - **Codes and passwords that can be guessed** need an exact count. `CheckRateLimit` keeps its count in a cache, so it's meant
   for reducing traffic, not for counting guesses. Count the attempts in a database table, in work with a `mutex`, and count an
   attempt *before* checking the code. Test it with requests in parallel.
-- Don't assume that the login of a site limits the number of attempts. Check it.
+- Don't assume that the login of a site limits the number of attempts. Check it. Check every way to log in, not just
+  the login form: Basic authentication, app passwords, password-protected links and previews, and accounts that are
+  compared to a list instead of the user database.
+- A check of the account's status (disabled, expired) has to come before the answer tells whether the password was right.
 - Consider who else is affected: a limit per account allows someone to block that account, and a limit per IP address
   affects everyone in the same office. Mail clients log in often, so only count failed logins there.
 - `exemptdev` disables a limit on development servers. Say that the limit wasn't tested if you rely on it.
