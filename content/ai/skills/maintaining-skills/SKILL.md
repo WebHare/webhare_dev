@@ -118,6 +118,11 @@ command.
 - Write a concise, keyword-rich `description` that says what the skill does
   and when to load it. Include the terms a developer is likely to use when
   asking for the task; avoid vague descriptions or an overly broad trigger.
+- Don't use angle brackets (`<` or `>`) in the `description` of a new skill or
+  a description you're rewriting: claude.ai rejects or strips them as XML tags
+  when a skill is distributed through it. Write `databaseschema element`
+  instead of `<databaseschema>`, and `PR-LINK` instead of `<PR link>`. They're
+  fine in the body of the skill.
 - Number every item in an ordered Markdown list `1.`. Markdown still renders
   ascending numbers, and inserting or removing an item doesn't renumber (and
   so change) the lines after it.
