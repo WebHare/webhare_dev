@@ -10,6 +10,19 @@ point.
 - **Records of other people (IDOR)**: a function that takes an ID, GUID, hash or e-mail address and returns or changes that
   record. Check that it verifies that the record belongs to the current user. An e-mail address or GUID isn't proof of
   identity: GUIDs often end up in pages, links and API results.
+- **Ids in the start data of an application**: a screen that opens the file, entity or order from `data.params`,
+  `data.target` or `data.message`. The right on the application doesn't say that the user may open *this* item. Check that
+  the screen verifies the type and folder of the item and the user's right on it, both when opening and when saving. A
+  list that only shows the user's own items isn't a check: compare its filter with what the editor accepts. The same goes
+  for a parent id and an item id that are passed together: check that they belong together.
+- **Checks that don't stop the request**: a role check that returns an empty record instead of throwing, a chain of
+  `IF`/`ELSE IF` on the kind of credential that ends in an empty `ELSE`, and checks that are commented out or have a
+  `FIXME`. Look up every caller of such a function. Only reading the code finds these.
+- **A person found by e-mail address**: a public form that creates or updates a person ('ensure person'). Anyone can enter
+  the address of someone else. Check that the function doesn't change the name, phone number or roles of an existing
+  person, and that the answer has no details of or link for that person. Mail the link to the address instead.
+- **Empty codes**: a WRD search for an empty string also finds entities without a value. A login or lookup by code has to
+  refuse an empty one first.
 - **Unused parameter**: a `hash`, `token` or `code` parameter that is never compared. Search where it's created and where
   it's checked.
 - **Options from the browser**: a record from the client that is passed on to an API. The client can add options, such as
@@ -44,6 +57,12 @@ point.
   editor and only tests the DTAP stage. Development servers can often be reached by others, and a page the developer
   visits can call a service on their own machine. Require a login or a signed token that expires too. Also look for test
   pages and test providers (eg. for payments) that have no stage check at all.
+- **Development tools on the network**: a server or container that a script starts and that listens on all interfaces
+  without a login. `listen(port)` in Node.js and a published container port do that by default. Bind to `127.0.0.1`.
+- **Login exceptions by URL**: a login that is skipped for some paths has to compare the path only. A pattern that is
+  matched against the complete URL can also be satisfied by the query string.
+- **AI tools**: a tool or chatbot function has to apply the same access rules as the page or API for the same data. Check
+  that tools that change something ask for confirmation.
 - **Anyone can write**: functions without a login that write to a log or create sessions, files or database rows need a
   limit on size and number.
 
@@ -54,6 +73,9 @@ git grep -nE 'x-webhare-authorization|^ *security:' -- '*.yml' '*.yaml'
 git ls-files '*.shtml' '*.whsock'
 git grep -nE 'FUNCTION (RPC|WCS)_|MACRO (RPC|WCS)_'
 git grep -niE 'GetWebVariable\("(debug|test|intranet|preview|login|password)'
+git grep -nE 'data\.(params|target|message)\b' -- '*.whlib'
+git grep -niE 'Search\("?wrd_contact_email' -- '*.whlib'
+git grep -nE '\.listen\(' -- '*.ts' '*.js' '*.mjs'
 git grep -nE 'MergePath\(|[sS]toreDiskFile\(|GetDiskResource\(|DeleteDiskFile\('
 ```
 
@@ -98,7 +120,8 @@ A random or encrypted value can't be guessed, but that only says who *can't* use
   site and returns.
 - **Can it be used twice**, and until when? Look for sessions that are never closed and for tokens without a date.
   Check the expiry test itself: compare the time in the token plus the period with the current time, as the reverse
-  never expires.
+  never expires. A date that is stored in the token but never compared is just as common. Check every place that
+  decodes the token: a page may test the date while the form or function behind it doesn't.
 - **Does it still work on another site or host** of the same server than the one it was made for?
 
 ## Requests from another site
@@ -119,12 +142,22 @@ A random or encrypted value can't be guessed, but that only says who *can't* use
 - Litty: `rawLitty(...)`. Build HTML with `litty` templates instead: they encode their values.
 - HareScript that builds HTML: use `EncodeHTML` for text, `EncodeValue` for attributes and `EncodeURL` for a value in a URL.
   Encode each part before it's combined. Take care with `Substitute` on text that is encoded already.
+- Search and filter pages that show the search text or a filter from the URL in a sentence such as '3 results for ...'.
+  These pages are often copied between modules, so search the other modules for the same code.
+- Text that others supply and that is shown on a trusted origin: answers of an AI model, Markdown with link validation
+  turned off, imported or previewed pages, chat messages and supplier feeds. Show imported pages on another origin or in
+  a sandboxed iframe.
+- `Print` in the e-mail renderer of a widget: a value from `GetWittyVariable` isn't encoded.
+- A Content-Security-Policy with a fixed nonce in the configuration: everyone can read and use it. Use hashes or a nonce
+  per request.
 - Browser: `innerHTML`, `insertAdjacentHTML`, `outerHTML`, `eval`, and `location.href = <value from the URL or an RPC>`.
 - Links entered by users: only accept `http:` and `https:`, as `javascript:` links also work in an `href`. Use
   `validationchecks="http-url"` in forms.
 
 ```bash
 git grep -nE ':none\]' -- '*.witty'
+git grep -n 'GetWittyVariable(' -- '*.whlib'
+git grep -nE "nonce-[A-Za-z0-9+/=_-]{6,}"
 git grep -nE 'rawLitty|innerHTML|insertAdjacentHTML|outerHTML' -- '*.ts' '*.tsx' '*.es'
 git grep -nE '`[^`]*<[a-z]+[^`]*\$\{' -- '*.whlib' '*.ts' '*.tsx'
 ```
@@ -133,8 +166,10 @@ git grep -nE '`[^`]*<[a-z]+[^`]*\$\{' -- '*.whlib' '*.ts' '*.tsx'
 
 - A `goto`, `returnto`, `back` or `url` parameter that is used to redirect: only accept addresses with the same origin. In
   the browser, compare `new URL(value, location.href).origin` with `location.origin`, and check for `http:` or `https:`.
+  A test on the first `/` also accepts `//host`. Cookie and privacy settings pages often have such a parameter.
 - A server-side request to an address the visitor chooses can reach internal servers. Only allow known hosts.
-- An address from the visitor in an e-mail makes a real e-mail lead to a false site.
+- A `Referer` header isn't a check of who calls a function.
+- An address or text from the visitor in an e-mail makes a real e-mail lead to a false site.
 
 ## Secrets and tokens
 
@@ -167,6 +202,9 @@ These commands print the values they find. Don't copy them.
 - Functions that send an e-mail or SMS, check a code or password, or start expensive work need a limit. Use
   `CheckRateLimit` (per account or address) and `CheckIPRateLimit` from `mod::system/lib/services.whlib`. They count per
   minute unless you set `timeperiod`.
+- **Public functions outside the forms**: the captcha and rate limits of the platform's forms only apply when the form's
+  `BeginWork` is called. A webservice function or a form function without it needs its own limit. Think of everything
+  that a call costs: mail, paid AI requests, disk space and memory.
 - **Codes and passwords that can be guessed** need an exact count. `CheckRateLimit` keeps its count in a cache, so it's meant
   for reducing traffic, not for counting guesses. Count the attempts in a database table, in work with a `mutex`, and count an
   attempt *before* checking the code. Test it with requests in parallel.
@@ -177,6 +215,18 @@ These commands print the values they find. Don't copy them.
 - Consider who else is affected: a limit per account allows someone to block that account, and a limit per IP address
   affects everyone in the same office. Mail clients log in often, so only count failed logins there.
 - `exemptdev` disables a limit on development servers. Say that the limit wasn't tested if you rely on it.
+
+## Orders and balances
+
+- **Negative and extreme amounts**: a quantity, price or number of points from the browser. A negative line lowers the
+  total of an order, down to 0. Check the sign, whole numbers and a maximum on the server, for every line.
+- **Prices and choices from the browser**: a price, a 'price on request' flag or a product configuration in the cart. The
+  server has to calculate the price from its own data, and check that the configuration fits the chosen product and
+  options. Minimum quantities and amounts that only the browser enforces aren't enforced.
+- **Spending twice**: gift cards, single-use codes and loyalty points that are checked before the work starts, or in work
+  without a `mutex`. Two orders at the same time both pass.
+
+Only reading the path from the cart to the payment finds these.
 
 ## Personal data
 

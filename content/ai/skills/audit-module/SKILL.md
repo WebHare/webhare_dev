@@ -37,10 +37,10 @@ List what can be reached from outside before reading any implementation. Look fo
 | MCP tools | `mcpTools`, `mcpServers` in `moduledefinition.yml` | Every active account of the server's schema. Tools run with the identity of that user and each tool has to check that user's rights itself |
 | Form functions | `RPC_*` members of form objects (`EXTEND FormBase`) and of form fields | Everyone who can open the form, or who has a form target from it: targets don't expire. `RPC_*` functions can be called directly, in any order and with any value, also on fields that are hidden or disabled |
 | Widget and page functions | `WCS_*` functions, page `onRenderContent` and `GetPageBody` | Visitors of the page |
-| Scripts in the web root | `*.shtml` in `web/`, `webdesigns/` and in web rules | Everyone, unless a web rule restricts it. Look in particular for debug and test pages |
+| Scripts in the web root | `*.shtml` in `web/`, `webdesigns/` and in web rules | Everyone, unless a web rule restricts it. Look in particular for debug and test pages. Scripts in `web/resources/` and in the `web/` folder of a webdesign are also served on other hosts of the server (under `/tollium_todd.res/` and `/.publisher/sd/`), so the login or web rules of one site don't protect them |
 | Websockets | `*.whsock` in the same places | Everyone, from any website: the browser doesn't stop another site from connecting. The script has to check the login and the `Origin` header itself, and must not take the user's identity from a message |
 | Routers | `<webrule>` with `router`, `handlebyscript`, `redirecttoscript` or `redirecttodir` in `moduledefinition.xml`, `webRules` in siteprofiles | Everyone, on every site for a path with `allroots:`. `root:` limits it to the backend site and `maxservertype` to eg. development servers. Read the handler for every sub path it accepts |
-| Backend applications | `<application>` in `moduledefinition.xml` | An empty `<accesscheck />` allows every user with a login. With `allowuntrustedparams="true"` the parameters come from a URL that someone else may have made |
+| Backend applications | `<application>` in `moduledefinition.xml` | An empty `<accesscheck />` allows every user with a login. With `allowuntrustedparams="true"` the parameters come from a URL that someone else may have made. The `target` and `message` that a screen receives come from the browser for every application, also without that attribute |
 | Other protocols and callbacks | webhooks, payment callbacks, login customizers, LDAP and mail hooks | Often everyone |
 | What the module fetches and applies | Tasks and scripts that download code, accounts, rights or settings and install them, eg. a module update or a list of administrators | Whoever controls the answer controls the server: the host it's fetched from, and everyone who can change the answer on the way if the module doesn't verify who sent it. See 'Downloads that are installed' in the checks |
 
@@ -63,6 +63,7 @@ function.
 Ask these questions for every function that can be reached:
 
 1. Who may call this, and where is that checked? A check on the page doesn't protect the function it calls.
+1. Does a failed check really stop the request? Follow what the caller of the check does with its result.
 1. If the caller shows a token, app password, link or session id: what was it issued for, and is *that* checked? Who else
    can have it, and until when does it work?
 1. Which values does the caller choose, and what happens if they choose another one?
