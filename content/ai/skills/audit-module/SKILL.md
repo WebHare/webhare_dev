@@ -42,6 +42,7 @@ List what can be reached from outside before reading any implementation. Look fo
 | Routers | `<webrule>` with `router`, `handlebyscript`, `redirecttoscript` or `redirecttodir` in `moduledefinition.xml`, `webRules` in siteprofiles | Everyone, on every site for a path with `allroots:`. `root:` limits it to the backend site and `maxservertype` to eg. development servers. Read the handler for every sub path it accepts |
 | Backend applications | `<application>` in `moduledefinition.xml` | An empty `<accesscheck />` allows every user with a login. With `allowuntrustedparams="true"` the parameters come from a URL that someone else may have made |
 | Other protocols and callbacks | webhooks, payment callbacks, login customizers, LDAP and mail hooks | Often everyone |
+| What the module fetches and applies | Tasks and scripts that download code, accounts, rights or settings and install them, eg. a module update or a list of administrators | Whoever controls the answer controls the server: the host it's fetched from, and everyone who can change the answer on the way if the module doesn't verify who sent it. See 'Downloads that are installed' in the checks |
 
 Also list what a module *doesn't* reach: a finding in code without a caller is worth a line, not an alarm.
 
