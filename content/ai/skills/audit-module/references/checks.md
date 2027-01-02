@@ -20,6 +20,16 @@ point.
   function opens. The caller can pass another one than the page does. Take the name from the server's configuration or
   from an encrypted token, and check whether another function of the module already requires such a token for the same
   data: the one that doesn't makes it pointless.
+- **File names from the caller**: a name or path from the request that is joined to a folder (`MergePath`, `join`) and
+  then read, written or removed. Both resolve `../`, so the result can be outside the folder. This also goes for a part
+  of the URL path that is decoded after the path was split: `%2F` has become a `/` by then. A caller with a valid key
+  or login can do this too, so a check of the credential doesn't solve it. Accept a fixed set of characters only (eg.
+  letters, digits and `-`), or resolve the path and check that it's still inside the folder. A hash of the name is
+  safe as a file name.
+- **Downloads that are installed**: a task that fetches a module, accounts, rights or settings and applies them. Check
+  what proves who sent the answer: a connection that verifies the server's certificate, and for code preferably a
+  signature that is verified with a public key in the module. A secret in the URL only tells the other side who asks.
+  Only reading the tasks finds these.
 - **Fields that aren't shown**: `RPC_*` functions of a form field can be called when the field is hidden or disabled.
   Hiding a field isn't an access check.
 - **Page protected, function not**: an export, search or image function that takes the URL or ID of a page returns that
@@ -44,6 +54,7 @@ git grep -nE 'x-webhare-authorization|^ *security:' -- '*.yml' '*.yaml'
 git ls-files '*.shtml' '*.whsock'
 git grep -nE 'FUNCTION (RPC|WCS)_|MACRO (RPC|WCS)_'
 git grep -niE 'GetWebVariable\("(debug|test|intranet|preview|login|password)'
+git grep -nE 'MergePath\(|[sS]toreDiskFile\(|GetDiskResource\(|DeleteDiskFile\('
 ```
 
 ## What a credential was issued for
